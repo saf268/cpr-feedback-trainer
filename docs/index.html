@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CPR Feedback Trainer | Embedded Systems Final Project</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+        integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX"
+        crossorigin="anonymous">
+ <style>
+  body {
+    background-color: #f7f3ff;
+    color: #362d46;
+  }
+
+  header.bg-body-tertiary {
+    background-color: #eee4ff !important;
+    background-image: radial-gradient(#d9c5f2 1px, transparent 1px);
+    background-size: 14px 14px;
+    border-top: 4px solid #9266b5;
+  }
+
+  header h1, section h2 {
+    color: #583875;
+    font-family: Georgia, serif;
+  }
+
+  header h1::after {
+    content: " ♡";
+    color: #9266b5;
+  }
+
+  nav .nav-link {
+    color: #583875;
+    background: #faf7ff;
+    border: 1px solid #d7c3ea;
+    border-radius: 20px;
+    padding: 4px 12px;
+  }
+
+  nav .nav-link:hover, nav .nav-link:focus-visible {
+    background: #583875;
+    color: white;
+  }
+
+  main section {
+    background: #fffdff;
+    border: 1px solid #e4d8f1;
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+  }
+
+  main a {
+    color: #69438b;
+  }
+
+  #video iframe {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border-radius: 12px;
+  }
+</style>
+</head>
+<body>
+  <!-- Edit the title above, the project and team names below, and the prompts in each section. -->
+  <header class="bg-body-tertiary border-bottom py-4 py-md-5">
+    <div class="container">
+      <div class="col-lg-9 col-xl-8 mx-auto">
+        <p class="small text-body-secondary mb-2">ECE 3140 / CS 3420 · Embedded Systems Final Project</p>
+        <h1 class="display-4 fw-semibold mb-2">CPR Feedback Trainer</h1>
+        <p class="lead mb-4">Sofia Fortenberry | Richie Chen | Pragya Babbar </p>
+        <nav aria-label="Project sections">
+          <ul class="nav nav-underline row-gap-0" role="list">
+            <li class="nav-item"><a class="nav-link" href="#introduction">Introduction</a></li>
+            <li class="nav-item"><a class="nav-link" href="#system-overview">System Overview</a></li>
+            <li class="nav-item"><a class="nav-link" href="#video">Video</a></li>
+            <li class="nav-item"><a class="nav-link" href="#system-description">System Description</a></li>
+            <li class="nav-item"><a class="nav-link" href="#testing">Testing</a></li>
+            <li class="nav-item"><a class="nav-link" href="#resources">Resources</a></li>
+            <li class="nav-item"><a class="nav-link" href="#work-distribution">Work Distribution</a></li>
+            <li class="nav-item"><a class="nav-link" href="#ai-usage">AI Usage</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="container pb-4">
+    <div class="col-lg-9 col-xl-8 mx-auto">
+      <section id="introduction" class="py-4 border-bottom">
+        <h2 class="h3 mb-3">Introduction</h2>
+        <p class="mb-0"> We have built a CPR feedback trainer that tracks compressions on a practice cube. As the user pushes onto the practice cube, going down and up, our system estimates how far it moves, counts completed compressions, and calculates the user's pace during a 30 compression session. 
+          <br><br> One thing that we learned was that counting compressions takes more
+        than checking whether the cube has moved past a certain depth. If someone holds the practice cube down, the sensor will take multiple readings 
+        even though it is counted as a single push. Our system keeps track of this by using states in which we know when a push starts and when the cube is released so that the motion of going down and up only count as one push.</p>
+      </section>
+
+      <section id="system-overview" class="py-4 border-bottom">
+        <h2 class="h3 mb-3">System Overview</h2>
+        <p class="mb-0">The only external piece of hardware is the VL53L0X time-of-flight sensor. This sensor collects distance data used to determine the depth of each compression. The ToF is connected to the KL46Z development board at its I2C1 bus. The file i2c.c is an I2C driver that configures the I2C1 bus to 100 kHz and includes the functions i2c_write() and i2c_write_read(). tof.c then uses these two functions to talk to the ToF sensor, and its function tof_read_mm() returns one distance measurement in mm. depth.c gets its data from tof.c, by calling this function. At startup, depth.c determines the starting position, and then subtracts each new reading from this starting position to determine the depth of each compression. 
+<br><br>
+The timer runs alongside the rest of the code. It uses the onboard PIT to interrupt once every millisecond. The interrupt handler keeps time by adding 1ms to a counter everytime it's called. It also keeps track of the compression pace, showing the user when to push by using the green LED, with a target CPR rate of 110 compressions every minute. 
+<br><br>
+The main loop samples the depth every 25 ms. A depth of 15 mm or more below the starting position sets the push detector (a two-state machine) from the ready state into the pushing state. While in the pushing state, returning to a depth of 10 mm or less from the starting position switches the state back to ready. In the main loop, when a push begins it records the start time and flashes the red LED, and then measures the time from the start of the previous push and how far that is from the target of 500-600 ms (given a rate of 100-120 compressions / minute). It then keeps track of the deepest reading from the compression. When the push is released it checks whether the depth met the 50 mm target, scores the timing as a percentage out of 100 and then displays the score on the LCD (timing score as rightmost digits, and left is 1 if depth is met, 0 if not). The main loop exits after 30 compressions, stops the timer, turns off the LEDs, and displays the average timing score.
+</p>
+<img src="ssstuff.png" class="img-fluid mt-3" alt="CPR feedback trainer system flowchart">
+      </section>
+
+      <section id="video" class="py-4 border-bottom">
+        <h2 class="h3 mb-3">Video</h2>
+<iframe width="560" height="315" src="https://www.youtube.com/embed/gdVP5G4aK04?si=UBKehXDCTrxzHXiG" title="YouTube video player" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+        
+      </section>
+
+      <section id="system-description" class="py-4 border-bottom">
+        <h2 class="h3 mb-3">System Description</h2>
+        <p class="mb-0"> Hardware: the hardware used is the course provided NXP FRDM-KL46Z. We make use of the built-in 4 digit LCD, as well as the green LED (PTD5) and red LED (PTE29), which are both set to active low. We also use a VL53L0X time of flight sensor, which gives us a distance in mm by sending out a pulse of infrared light and then measuring the amount of time it takes for the light to reflect back. It connects to our development board over I2C. The SDA connects to J2 D14 (PTE0) and the SCL connects to J2 D15 (PTE1) . The 3.3V connects to J3 P3V3 on the board, and GND connects to J3 GND. We set up our time of flight sensor by placing it under our CPR platform facing up so as the platform compresses, the distance from the platform to the sensor decreases (see schematic).
+<br><br>
+Software: 
+I2C driver (i2c.c):
+Purpose is a general I2C driver that any microcontroller (in this the ToF) can use to communicate with the development board over I2C.
+Turns on clocks for I2C bus and Port E, sets PTE0 and PTE1 as SDA and SCL, and sets the frequency to 100 kHz.
+Function i2c_write() writes to data register D and then verifies that the sensor responds.
+Function i2c_write_read() sends a START, the register number, and the read bit before switching to receive mode where it reads a dummy byte, sends a NACK on the last byte and then sends the STOP before it reads the last byte.
+<br><br>
+
+Sensor driver (tof.c):
+This is based on Pololu's vl53l0x-arduino library that makes use of i2c.c and its purpose is to get a depth reading in mm.
+Function tof_init() runs setup for the sensor.
+Function tof_read_mm() takes one measurement each time it’s called, polling until the sensor is ready, reading the distance, and then clearing the ready flag.
+<br><br>
+
+Depth Calculator (depth.c):
+The purpose of this file is to calculate the depth of each compression by calling tof_read_mm() from tof.c.
+Function depth_set_rest() gets the resting distance by averaging 16 readings from the start position.
+Function depth_update() returns the resting distance minus the current distance to get the compression depth.
+<br><br>
+
+Timer (timer.c):
+timer_init() configures the periodic interrupt timer (PIT) to generate an interrupt every millisecond. The main loop uses timer_now_ms() to timestamp each compression.
+The timer flashes the green LED 110 times per minute to guide the user’s pace. When the detector recognizes the start of a compression, timer_flash_compression() flashes the red LED. Each flash lasts 80 ms, so the user can compare the green target cue with the red flash from their own press.
+<br><br>
+
+Push detector (push_detector.c):
+push_started() detects a new press when the platform moves at least 15 mm below its resting position. Starting with the second press, it calculates compressions per minute by dividing 60,000 by the number of milliseconds between consecutive press starts.
+push_released() counts the compression once the platform returns to within 10 mm of its resting position. The detector waits for this release before accepting another press, so holding the platform down counts only once.
+<br><br>
+
+Main loop (CPR_Trainer.c):
+At startup, the main loop initializes the feedback hardware and sensor, measures the resting gap, resets the push detector, and starts the timer. During the session, it checks for a new depth reading at a target interval of 25 ms.
+For each press, it tracks the deepest point reached. On release, it checks whether the peak depth reached 50 mm and updates the LCD. Starting with the second press, it also scores the time between consecutive press starts. An interval of 500 - 600 ms earns 100 points. The score falls to zero when the interval is 150 ms or more away from the target.
+After 30 completed compressions, the program stops the timer, turns off both LEDs, and displays the average timing score for compressions 2 through 30. The first compression establishes the starting timestamp.
+<br><br>
+
+Display (feedback.c):
+feedback_init() initializes the four-digit LCD and configures the green LED. feedback_show_rate() writes a number to the display. In the current program, the main loop passes it the timing score.
+During the session, the leftmost digit shows whether the last completed compression reached 50 mm (1 for yes, 0 for no). The right three digits show the timing score from 000 to 100. For example, 1080 means the compression reached the depth target and earned 80 timing points. The LCD colon blinks with the green pace cue.
+ </p>
+        <!-- For a code snippet, use <pre><code>...</code></pre> and escape literal & and < characters. -->
+        <!-- Include the schematic below if the project uses additional hardware. Otherwise, remove the placeholder. -->
+       <img src="Embedded Systems Final Project.png" class="img-fluid mt-3"
+     alt="Wiring between the FRDM-KL46Z and VL53L0X sensor, with the sensor mounted beneath the compression platform.">
+        
+      </section>
+
+      <section id="testing" class="py-4 border-bottom">
+        <h2 class="h3 mb-3">Testing</h2>
+        <p class="mb-0"> We tested the CPR feedback trainer in multiple parts since one press on the cube will go through many steps before talking to the LED and LCD. The sensor needs to return a distance, then we need to convert that distance into a depth, then the push detector will sense a complete compression, finally after these steps, the code will display the result. We wrote small test files for the LCD and the distance sensor so that we could look deeper into these components directly before implementing them into our main code. Once the components were connected properly and we confirmed this continuity with a multimeter, we then used the debugger variables to follow a full push through our system. <br>
+       <strong>LCD and ToF:</strong> We started by testing the onboard LCD and the VL53L0X distance sensor separately. A large bug we encountered was that the LCD would not turn on and we could not tell if the display itself had a problem or if the program has stopped before ever reaching the display code. Therefore, we wrote lcd_test() to setup the LCD and display 3140 on its four digits. We put this test before the sensor initalization so the output was independent of the sensor. <br>
+        For the sensor, we wrote tof_test() and looked at a large variety of values to see whether each part had worked or not. The main values that we dove into in the MCUXpresso debugger were whether the intialization succeeded, whether the latest read succeeded, and the most recent distance in millimeters. A breakpoint after each read allowed us to step through and look at each measurement. We were especially looking at if the board had stopped taking measurements or if the cube had stayed still. <br>
+       <strong> Resting Calibration and Depth: </strong> After confirming the LCD and ToF worked, we checked how to convert the sensor distances into the compression depth. The trainer will make its resting position by averaging 16 readings while the cube has not been pushed. In our testing, we said that these 16 readings each read 100mm and therefore the calcualted depth was 0mm. When we changed the gap to 70mm, the depth became 30mm and then when we increased the gap to 105mm it showed -5mm. This confirmed that the calculations held the direction. <br>
+        We have also checked how the code dealt with missing data. When a sensor read failed, the depth function returned a 0 indicating failure and letting the main loop to skip the sample. When every read failed on callibration, then we made sure that the callibration function fully reported failure. <br>
+        <strong>Push Detector: </strong> In order to test the push detector, we followed the count through a single simulated press and release. Sending 100 readings at 14mm did not start a push but then at 15mm, the detector detected a start. Increasing the depth and partially released numbers, we saw the same function occur. We needed to ensure that we saw intermediate values to confirm that the feedback trainer showed when the cube returned to within the release numbers and that any other movement towards rest did not give a second count. <br>
+      <strong>Timing:</strong> We tested the rate calculation by giving two pushes with a release between them about 500 ms apart (estimating with a google clock timer). The first push gave the rate to be zero because there wasnt a previous start time. The second produced 120 compressions per minute which matched the expected value of 60,000 divided by 500. On the board, our system gets timestamps from the clock by the PIT (periodic timer interrupt). Last, we made sure to check that after 30 simulated push cycles, the count increased each time and it ended. </p>
+      </section>
+
+      <section id="resources" class="py-4 border-bottom">
+        <h2 class="h3 mb-3">Resources</h2>
+        <p class="mb-0">We adapted the VL53L0X initialization and ranging code from
+          <a href="https://github.com/pololu/vl53l0x-arduino/blob/master/VL53L0X.cpp">Pololu’s VL53L0X driver</a>
+          to work with our FRDM-KL46Z I²C functions.
+          <br><br>
+          Pololu also credits these resources from STMicroelectronics which we looked into to be able to implement onto our board:
+          <br>
+          <a href="https://www.st.com/en/embedded-software/stsw-img005.html">VL53L0X API (STSW-IMG005)</a>
+<br>
+          <a href="https://www.st.com/resource/en/user_manual/um2039-world-smallest-timeofflight-ranging-and-gesture-detection-sensor-application-programming-interface-stmicroelectronics.pdf">VL53L0X API User Manual (UM2039)</a>
+          <br>
+          <a href="https://www.st.com/resource/en/datasheet/vl53l0x.pdf">VL53L0X Sensor Datasheet (DS11555)</a>
+          <br> We also used the LCD files from our ECE 3140 Canvas page. </p>
+      </section>
+
+      <section id="work-distribution" class="py-4 border-bottom">
+        <h2 class="h3 mb-3">Work Distribution</h2>
+        <p class="mb-3">
+        <strong>Pragya:</strong> Worked on the time-of-flight sensor and its I²C
+        connection to the FRDM-KL46Z. Her code records the gap beneath the platform
+        at rest, then compares each new reading with that baseline to calculate
+        compression depth in millimeters.
+      </p>
+
+      <p class="mb-3">
+      <strong>Sofia:</strong> Developed the compression detection and rate
+      calculation. Her code tracks when a press begins and when the platform is
+      released, so holding the platform down counts as one compression. It calculates
+      compressions per minute from the time between consecutive press starts.
+      </p>
+
+<p class="mb-3">
+  <strong>Richie:</strong> Worked on the timer, green LED, and LCD feedback.
+  The timer provides millisecond timestamps for Sofia’s rate calculation and
+  sets the green LED to flash 110 times per minute. The LCD displays the
+  user’s depth feedback and a timing score.
+</p>
+
+<p class="mb-0">
+  Whenever we ran into difficulties, we used our group chat to discuss how
+  to implement each part. If something didn’t work as intended, we worked
+  together to fix it right away.
+</p>
+</section>
+
+      <section id="ai-usage" class="py-4">
+        <h2 class="h3 mb-3">AI Usage</h2>
+        <p class="mb-0"> We used AI to help understand how the VL53L0X sensor communicates with the board. Also, to make this website purple since I do not know HTML :)
+</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
+
