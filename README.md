@@ -1,6 +1,4 @@
-# ece3140-cpr-trainer
-
-## ECE 3140 Final Project -- CPR Feedback Trainer :P
+## CPR Feedback Trainer :P
 
 We are building a CPR practice trainer using the FRDM-KL46Z and a VL53L0X time-of-flight sensor. The sensor measures how far the practice cube moves during each push. The board uses those readings to calculate the compression depth and rate and give feedback through the LCD and LED.
 
